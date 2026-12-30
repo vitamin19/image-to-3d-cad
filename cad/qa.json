@@ -1,0 +1,62 @@
+{
+  "overall_pass": true,
+  "assembly": {
+    "intersection_volume_mm3": 0.0,
+    "lip_clearance_radial_mm": 0.35,
+    "z_split_mm": 194.0
+  },
+  "parts": [
+    {
+      "name": "part1_base_bowl_v9",
+      "faces": 882134,
+      "is_watertight": true,
+      "is_winding_consistent": true,
+      "volume_mm3": 611549.31,
+      "body_count": 1,
+      "degenerate_faces": 0,
+      "bbox_min_mm": [
+        -84.288,
+        -79.688,
+        0.0
+      ],
+      "bbox_max_mm": [
+        78.157,
+        81.159,
+        199.5
+      ],
+      "extents_mm": [
+        162.445,
+        160.847,
+        199.5
+      ],
+      "overhang_gt45_area_pct": 14.46,
+      "pass": true
+    },
+    {
+      "name": "part2_mountain_lid_v9",
+      "faces": 559304,
+      "is_watertight": true,
+      "is_winding_consistent": true,
+      "volume_mm3": 298658.89,
+      "body_count": 1,
+      "degenerate_faces": 0,
+      "bbox_min_mm": [
+        -64.429,
+        -64.771,
+        194.0
+      ],
+      "bbox_max_mm": [
+        65.857,
+        66.169,
+        297.0
+      ],
+      "extents_mm": [
+        130.286,
+        130.94,
+        103.0
+      ],
+      "overhang_gt45_area_pct": 7.34,
+      "pass": true
+    }
+  ]
+}
