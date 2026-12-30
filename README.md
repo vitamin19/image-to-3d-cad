@@ -1,10 +1,82 @@
-# image-to-3d-cad · AI 生成雕塑转可打印功能化 3D CAD 通用 Skill
+# image-to-3d-cad · AI Sculpted Mesh to 3D-Printable Functional CAD Skill
 
-> **通用 AI 3D 工程化工作流 Skill**：将 **Hunyuan3D / Tripo3D / Meshy** 等 SOTA Image-to-3D 模型生成的高细节雕塑网格（`.glb` / `.obj`），通过 `trimesh` + `manifold3d` + `Blender Cycles` 无头质检流程，转化为**水密、零干涉、带公差配合与功能孔位**的 3D 打印多件式 CAD 装配体（`.3mf` / `.stl`）。
+> **Universal AI-to-CAD Engineering Workflow Skill**: Convert high-detail sculptural meshes (`.glb` / `.obj`) from **Hunyuan3D / Tripo3D / Meshy** into **watertight, zero-interference, tolerance-fitted, multi-part 3D-printable CAD assemblies** (`.3mf` / `.stl`) using `trimesh`, `manifold3d`, and headless `Blender Cycles` verification.
+
+[English](#english) | [中文说明](#中文说明)
 
 ---
 
-## 一、 这个 Skill 解决什么问题？
+<a id="english"></a>
+## English
+
+### 1. What Problem Does This Skill Solve?
+
+Pure parametric CAD tools (`build123d`, `FreeCAD`, `OpenSCAD`) excel at mechanical tolerances, threads, and snap-fits, but cannot realistically sculpt organic reliefs such as dragons, waves, figures, or mountain ridges. Conversely, SOTA Image-to-3D meshes (`.glb`) capture rich sculptural detail but are **not directly ready for 3D printing or functional assembly** due to:
+
+1. **Unit & Axis Mismatch**: glTF/GLB defaults to `Y-up + meters (m)`, whereas CAD and 3D printing require `Z-up + millimeters (mm)`.
+2. **Non-Manifold Artifacts & Floating Islands**: Meshes often contain detached islands, uneven bases, or residual callout leader-line stubs carried over from 2D reference sheets.
+3. **Missing Functional Engineering**: Solid single-body meshes lack internal cavities, multi-part splitting, interlocking stepped lips (`0.35 mm` clearance), and air/smoke/drain vents.
+4. **No Automated QA**: No verification of `is_watertight`, `0` degenerate faces, or `0.0 mm³` assembly interference.
+
+This skill ([SKILL.md](SKILL.md)) standardizes the complete **6-step engineering pipeline** so any AI-generated sculptural mesh can be reliably turned into a manufacturable product.
+
+### 2. Universal 6-Step Workflow
+
+1. **Reference Research & 2D Carving Sheet First**
+   - Define target dimensions, split plane, and functional requirements. Generate clean front/back 2D carving sheets before 3D generation, then reconstruct a high-poly `.glb` (`~1M–1.5M` faces) via SOTA Image-to-3D (`Hunyuan3D-2`, `Tripo3D`, or `Meshy`) — avoid faking complex reliefs with primitive CAD cones or low-res CPU `TripoSR`.
+2. **Canonical Orientation & Main Body Isolation (`Y-up / m` → `Z-up / mm`)**
+   - Rotate `+90°` around X (`Z-up`), scale uniformly to target height in `mm`, align `min_z = 0.0 mm`, merge duplicate vertices, and keep only the largest watertight component (`comp 0`) to drop floating islands.
+3. **Artifact & Leader-Line Stub Cleanup**
+   - Apply outer annular boolean cutters (`make_annulus`) and targeted local radial trimmers (`make_local_radial_trimmer`) to shear off residual 2D callout stubs flush with the surface.
+4. **Functional CAD Engineering (`manifold3d`)**
+   - Split along `Z_split` into separate parts; hollow internal cavities while maintaining safe wall thickness (FDM `>= 2.0 mm`, SLA `>= 1.2 mm`); add a stepped interlocking lip (`0.35 mm` radial clearance, `0.5 mm` axial clearance); drill functional radial intake/vent holes.
+5. **Stage 4 Automated Geometry QA**
+   - Assert `is_watertight == True`, `is_winding_consistent == True`, `body_count == 1`, `degenerate_faces == 0`, `min_z == 0.0`, and `intersection_volume_mm3 == 0.0`. Export per-part `.stl`, multi-part `.3mf`, and `qa.json`.
+6. **Headless Visual Verification (`Blender Cycles`)**
+   - Render studio assembled views, exploded views, and cross-sections via headless `Blender Cycles` (CPU) to visually verify surface fidelity and tolerances before delivery.
+
+### 3. Repository Structure & Usage
+
+```text
+image-to-3d-cad/
+├── SKILL.md                          # Reusable Agent Skill definition
+├── README.md                         # Bilingual documentation (EN / ZH)
+└── examples/
+    └── boshanlu/                     # Case Study: Western Han Gold-Inlaid Boshanlu
+        ├── cad/
+        │   ├── boshanlu_v9.3mf       # Assembled 2-part 3MF (ready for slicing)
+        │   ├── part1_base_bowl_v9.stl
+        │   ├── part2_mountain_lid_v9.stl
+        │   └── qa.json               # Stage 4 automated QA report
+        ├── scripts/
+        │   ├── engineer_cad_v9.py    # trimesh + manifold3d CAD engineering script
+        │   └── render_v9.py          # Headless Blender Cycles render script
+        └── docs/images/              # 2D carving sheet, Cycles renders, section view
+```
+
+- **Install as an Agent Skill**: Copy [SKILL.md](SKILL.md) into your Agent skills directory (e.g., `~/.gemini/antigravity/skills/image-to-3d-cad/SKILL.md`).
+
+### 4. Case Study: Western Han Boshanlu (博山炉)
+
+Modeled after the Western Han Gold-Inlaid Bronze Boshanlu from the Mancheng Han Tomb (customized with a `1.5x` elongated dragon stem, `297.0 mm` total height):
+
+| 2D Carving Sheet | Assembled Render (v9) | Exploded View (v9) | Cross-Section (`Y=0`) |
+| :---: | :---: | :---: | :---: |
+| ![Carving Sheet](examples/boshanlu/docs/images/carving_design_sheet.jpg) | ![Studio Render](examples/boshanlu/docs/images/v9_studio_render.png) | ![Exploded View](examples/boshanlu/docs/images/v9_exploded_render.png) | ![Section View](examples/boshanlu/docs/images/v8_section.png) |
+
+- **Engineering Highlights** ([engineer_cad_v9.py](examples/boshanlu/scripts/engineer_cad_v9.py) & [qa.json](examples/boshanlu/cad/qa.json)):
+  - Split at `Z = 194.0 mm` into **Part 1 (Wave Tray + 3-Dragon Stem + Bowl)** and **Part 2 (Mountain & Immortal Lid)**.
+  - Hollowed ash & smoke chambers, `5.5 mm` stepped lip (`0.35 mm` radial clearance), 6 radial `Ø3.4 mm` air intakes, and 12 concealed `Ø3.2 mm` mountain-valley smoke vents.
+  - QA Verified (`overall_pass: true`, `intersection_volume_mm3: 0.0`):
+    - `part1_base_bowl_v9.stl`: `882,134` faces | `611,549.31 mm³` | `watertight: true` | `0` degenerate faces
+    - `part2_mountain_lid_v9.stl`: `559,304` faces | `298,658.89 mm³` | `watertight: true` | `0` degenerate faces
+
+---
+
+<a id="中文说明"></a>
+## 中文说明
+
+### 一、 这个 Skill 解决什么问题？
 
 纯参数化 CAD（如 `build123d` / `FreeCAD` / `OpenSCAD`）擅长精密机械配合，但无法雕琢龙鳞、神兽、人物、山峦等复杂有机浮雕；而 AI 图像转 3D 模型（`.glb`）虽然外观细节丰富，却普遍存在以下工程痛点，**无法直接 3D 打印或装配**：
 
@@ -15,9 +87,7 @@
 
 本 Skill（见 [SKILL.md](SKILL.md)）将整套解决流程固化为可复用的 6 步自动化管线。
 
----
-
-## 二、 通用 6 步工程工作流
+### 二、 通用 6 步工程工作流
 
 1. **参考考据与 2D 雕刻设计图先行**
    - 明确尺寸比例、分模面与功能需求；先生成干净的正面/背面 2D 雕刻设计图，再送入 SOTA Image-to-3D（`Hunyuan3D-2` / `Tripo3D` / `Meshy`）重建百万面级 `.glb`（避免用基础几何体硬拼浮雕，也避免低精度 CPU `TripoSR`）。
@@ -32,38 +102,9 @@
 6. **Blender Cycles 无头渲染复核**
    - 渲染装配图、爆炸分解图与纵剖面图并人工/视觉复核，确认无穿模与明显表面缺陷后再交付。
 
----
-
-## 三、 Skill 目录结构与使用方式
-
-```text
-image-to-3d-cad/
-├── SKILL.md                          # 通用 Skill 定义（可直接放入 Antigravity / Agent skills 目录）
-├── README.md                         # 项目说明与工作流文档
-└── examples/
-    └── boshanlu/                     # 实战示例：西汉错金博山炉
-        ├── cad/
-        │   ├── boshanlu_v9.3mf       # 两件式整套装配体（推荐直接切片）
-        │   ├── part1_base_bowl_v9.stl
-        │   ├── part2_mountain_lid_v9.stl
-        │   └── qa.json               # Stage 4 质检报告
-        ├── scripts/
-        │   ├── engineer_cad_v9.py    # trimesh + manifold3d 工程化分模与质检脚本
-        │   └── render_v9.py          # Blender Cycles 无头渲染脚本
-        └── docs/images/              # 雕刻设计图、Cycles 渲染图与纵剖面图
-```
-
-- **作为 Agent Skill 使用**：将 [SKILL.md](SKILL.md) 放入你的 Agent skills 目录（如 `~/.gemini/antigravity/skills/image-to-3d-cad/SKILL.md`），当需要把任意 `.glb`/`.obj` 雕塑模型改造成可打印多件式 CAD 时即可自动触发。
-
----
-
-## 四、 实战示例（Case Study）：西汉错金博山炉
+### 三、 实战示例（Case Study）：西汉错金博山炉
 
 以西汉中山靖王刘胜墓出土的**错金博山炉**为原型（定制 1.5 倍加长龙柄，总高 `297.0 mm`），完整跑通本 Skill 管线：
-
-| 2D 雕刻设计图 | v9 整体装配渲染 | v9 爆炸分解视图 | Y=0 纵剖面结构图 |
-| :---: | :---: | :---: | :---: |
-| ![雕刻设计图](examples/boshanlu/docs/images/carving_design_sheet.jpg) | ![v9 装配渲染](examples/boshanlu/docs/images/v9_studio_render.png) | ![v9 爆炸视图](examples/boshanlu/docs/images/v9_exploded_render.png) | ![v8 纵剖面](examples/boshanlu/docs/images/v8_section.png) |
 
 - **工程改造要点**（详见 [engineer_cad_v9.py](examples/boshanlu/scripts/engineer_cad_v9.py)）：
   - 在 `Z = 194.0 mm` 分模为**下体（底座 + 东海海浪承盘 + 三龙细柄 + 炉腹）**与**上盖（仙山高士猛虎炉盖）**；
