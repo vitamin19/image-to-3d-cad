@@ -1,81 +1,74 @@
-# 西汉错金博山炉 · AI 生成雕塑转可打印功能化 3D CAD 工程方案
+# image-to-3d-cad · AI 生成雕塑转可打印功能化 3D CAD 通用 Skill
 
-> **从文物考据、雕刻平面设计图、混元 3D（Hunyuan3D）高模重建，到 `manifold3d` 水密分模、子母口公差配合、气孔/出烟微孔工程化改造与 Blender Cycles 无头质检的完整开源流程。**
-
-![v9 整体装配渲染](docs/images/v9_studio_render.png)
+> **通用 AI 3D 工程化工作流 Skill**：将 **Hunyuan3D / Tripo3D / Meshy** 等 SOTA Image-to-3D 模型生成的高细节雕塑网格（`.glb` / `.obj`），通过 `trimesh` + `manifold3d` + `Blender Cycles` 无头质检流程，转化为**水密、零干涉、带公差配合与功能孔位**的 3D 打印多件式 CAD 装配体（`.3mf` / `.stl`）。
 
 ---
 
-## 一、 项目背景与文物考据
+## 一、 这个 Skill 解决什么问题？
 
-本项目以西汉中山靖王刘胜墓出土的**错金博山炉**（河北博物院藏）为原型，结合**底座以上细柄加长 1.5 倍**的定制比例需求（总高 `297.0 mm`），打造一件既还原汉代仙山云海意境、又可直接 3D 打印并实际点香使用的**两件式功能香炉**：
+纯参数化 CAD（如 `build123d` / `FreeCAD` / `OpenSCAD`）擅长精密机械配合，但无法雕琢龙鳞、神兽、人物、山峦等复杂有机浮雕；而 AI 图像转 3D 模型（`.glb`）虽然外观细节丰富，却普遍存在以下工程痛点，**无法直接 3D 打印或装配**：
 
-- **承盘与底座**：波涛汹涌的东海海浪浮雕，底部严格齐平 `Z = 0.0 mm`。
-- **细长柄与三龙**：三条苍龙盘绕升腾，托起上方炉腹。
-- **炉腹与仙山炉盖**：山峦叠嶂，点缀仙人、猎手、猛虎与祥云；点燃线香/塔香后，空气从炉腹进气孔进入，烟雾从山峰隐蔽微孔袅袅升起，再现“海纳百川、仙山云绕”的意境。
+1. **坐标系与单位不统一**：glTF 默认 `Y-up + 米 (m)`，而 3D 打印与 CAD 规范要求 `Z-up + 毫米 (mm)`。
+2. **非流形与漂浮杂件**：模型常附带漂浮小岛、底座不平、或由 2D 参考图带入的标注引线残刺。
+3. **缺少功能结构**：实心一块，无法拆件、无内腔掏空、无子母口装配公差、无透气/出烟/排液孔道。
+4. **缺少工业级质检**：无法保证 `is_watertight`、`0` 退化面与多件装配 `0.0 mm³` 干涉。
 
----
-
-## 二、 全流程回顾与技术演进
-
-在工程落地过程中，我们对比并踩坑验证了多种开源方案，最终沉淀出**“2D 雕刻图 + SOTA Image-to-3D + 精密 CAD 工程化”**的最佳实践：
-
-1. **阶段 1｜文物考据与参数门控**
-   - 确立全局单位规范（`mm`、`Z-up`）、总高 `297.0 mm`、两件式分模高度 `Z = 194.0 mm` 与 `0.35 mm` 子母口径向间隙。
-2. **阶段 2｜2D 雕刻设计图先行**
-   - 先输出正面/背面高细节雕刻设计图，明确三龙、海浪、仙山人物布局，再进入 3D 阶段。
-
-   ![正背雕刻设计图](docs/images/carving_design_sheet.jpg)
-
-3. **阶段 3｜3D 生成路径对比与选型演进**
-   - **纯参数化 / 几何体拼接（`build123d` / `Blender` 原始几何）**：尺寸精准但无法真实还原龙鳞、山峦与人物浮雕，表现力不足。
-   - **本地单图重建（`TripoSR` CPU）**：受限于低分辨率推理与单视角猜测，浮雕细节糊化严重，已淘汰清理。
-   - **最终方案（`Hunyuan3D` 高模 + `manifold3d` 工程化）**：先通过混元 3D 生成约 **150 万面（1,499,976 faces）** 的高细节 `.glb` 雕塑模型，再用 Python `trimesh` + `manifold3d` 进行坐标校准、杂件剥离、内腔掏空、子母口建构与气孔钻削。
-4. **阶段 4｜局部修剪与无头质检（`v8` -> `v9_clean`）**
-   - **杂件与引线清理**：先剥离 2 个漂浮岛屿，再用环形切割器（`make_annulus`）去除 2D 设计图标注引线；在 `v9_clean` 中进一步针对右侧炉腹（`Z=174 mm`、`189 mm`）与承盘边缘残留的 `2~3 mm` 引线短桩做局部径向削平（`make_local_radial_trimmer`）。
-   - **渲染与剖面验证**：使用 `Blender 4.0.2 Cycles` 无头渲染装配图、爆炸图与纵剖面图。
-
-| 爆炸分解视图 | Y=0 纵剖面结构图 |
-| :---: | :---: |
-| ![v9 爆炸视图](docs/images/v9_exploded_render.png) | ![v8 纵剖面](docs/images/v8_section.png) |
+本 Skill（见 [SKILL.md](SKILL.md)）将整套解决流程固化为可复用的 6 步自动化管线。
 
 ---
 
-## 三、 核心工程参数与质检数据（`v9_clean`）
+## 二、 通用 6 步工程工作流
 
-依据 [cad/qa.json](cad/qa.json) 自动化质检结果：
-
-- **分模与配合**：分模面 `Z = 194.0 mm`；子母口公头高度 `5.5 mm`（`Z = 194.0 ~ 199.5 mm`），母口裙边径向间隙 **`0.35 mm`**、轴向间隙 `0.5 mm`；装配干涉体积 **`0.0 mm³`**。
-- **通风与出烟**：炉腹 6 个径向进气孔（`Ø3.4 mm`，`Z = 167 mm`）；炉盖山谷隐蔽处 12 个斜向上出烟微孔（`Ø3.2 mm`，分两层分布）。
-
-| 部件文件 | 面数 | 体积 (`mm³`) | 水密性 (`watertight`) | 退化面 | 包围盒 (`mm`) | >45° 悬垂占比 | 状态 |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `part1_base_bowl_v9.stl` | 882,134 | 611,549.31 | `true` | 0 | `162.4 × 160.8 × 199.5` | 14.46% | **PASS** |
-| `part2_mountain_lid_v9.stl` | 559,304 | 298,658.89 | `true` | 0 | `130.3 × 130.9 × 103.0` | 7.34% | **PASS** |
-
----
-
-## 四、 3D 打印建议
-
-- **推荐导入文件**：[cad/boshanlu_v9.3mf](cad/boshanlu_v9.3mf)（含双件精确相对坐标），或分别切片打印 `part1_base_bowl_v9.stl` 与 `part2_mountain_lid_v9.stl`。
-- **耗材与参数**：推荐 **丝绸金 PLA / 仿古铜 PLA** 或 **光固化树脂（SLA/LCD）**，层高 `0.12 ~ 0.16 mm`；`Part 1` 底部大平面直接贴床（`Z = 0`），`Part 2` 炉盖建议仅在子母口内腔加树状支撑。
-- **使用提示**：若使用明火/线香直接燃香，3D 打印塑料件仅作外观模型或配内置金属/陶瓷香托防烫使用，切勿让明火直接接触树脂或 PLA 内壁。
+1. **参考考据与 2D 雕刻设计图先行**
+   - 明确尺寸比例、分模面与功能需求；先生成干净的正面/背面 2D 雕刻设计图，再送入 SOTA Image-to-3D（`Hunyuan3D-2` / `Tripo3D` / `Meshy`）重建百万面级 `.glb`（避免用基础几何体硬拼浮雕，也避免低精度 CPU `TripoSR`）。
+2. **规范化对齐与主实体隔离（`Y-up/m` → `Z-up/mm`）**
+   - 旋转对齐 `Z-up`，等比缩放至目标高度（`mm`），底面严格对齐 `Z = 0.0 mm`，分离连通分量并保留主水密实体，剔除漂浮杂件。
+3. **引线残刺与瑕疵修剪**
+   - 使用外围环形布尔刀体（`make_annulus`）与局部径向修剪刀体（`make_local_radial_trimmer`）清除外沿残留的引线短桩。
+4. **功能化 CAD 改造（`manifold3d`）**
+   - 按 `Z_split` 分模为多件；掏空内部功能腔体并保留安全壁厚（FDM `≥ 2.0 mm` / SLA `≥ 1.2 mm`）；构建台阶式子母口（推荐 **`0.35 mm` 径向间隙** + **`0.5 mm` 轴向间隙**）；钻削功能性进气/出烟/排液孔道。
+5. **Stage 4 自动化几何质检**
+   - 强制校验 `is_watertight == True`、`is_winding_consistent == True`、`body_count == 1`、`degenerate_faces == 0`、`intersection_volume_mm3 == 0.0`，导出分件 `.stl`、整套 `.3mf` 与 `qa.json`。
+6. **Blender Cycles 无头渲染复核**
+   - 渲染装配图、爆炸分解图与纵剖面图并人工/视觉复核，确认无穿模与明显表面缺陷后再交付。
 
 ---
 
-## 五、 仓库目录结构
+## 三、 Skill 目录结构与使用方式
 
 ```text
-boshanlu-3d-cad/
-├── README.md                         # 项目说明与全流程复盘
-├── SKILL.md                          # 沉淀的可复用 Skill（image-to-3d-cad）
-├── cad/
-│   ├── boshanlu_v9.3mf               # 两件式整套装配体（推荐直接切片）
-│   ├── part1_base_bowl_v9.stl        # 下体：底座 + 三龙 + 炉腹
-│   ├── part2_mountain_lid_v9.stl     # 上盖：仙山炉盖
-│   └── qa.json                       # Stage 4 自动化几何质检报告
-├── scripts/
-│   ├── engineer_cad_v9.py            # trimesh + manifold3d 工程化分模与质检脚本
-│   └── render_v9.py                  # Blender Cycles 无头渲染脚本
-└── docs/images/                      # 雕刻设计图、Cycles 渲染图与剖面图
+image-to-3d-cad/
+├── SKILL.md                          # 通用 Skill 定义（可直接放入 Antigravity / Agent skills 目录）
+├── README.md                         # 项目说明与工作流文档
+└── examples/
+    └── boshanlu/                     # 实战示例：西汉错金博山炉
+        ├── cad/
+        │   ├── boshanlu_v9.3mf       # 两件式整套装配体（推荐直接切片）
+        │   ├── part1_base_bowl_v9.stl
+        │   ├── part2_mountain_lid_v9.stl
+        │   └── qa.json               # Stage 4 质检报告
+        ├── scripts/
+        │   ├── engineer_cad_v9.py    # trimesh + manifold3d 工程化分模与质检脚本
+        │   └── render_v9.py          # Blender Cycles 无头渲染脚本
+        └── docs/images/              # 雕刻设计图、Cycles 渲染图与纵剖面图
 ```
+
+- **作为 Agent Skill 使用**：将 [SKILL.md](SKILL.md) 放入你的 Agent skills 目录（如 `~/.gemini/antigravity/skills/image-to-3d-cad/SKILL.md`），当需要把任意 `.glb`/`.obj` 雕塑模型改造成可打印多件式 CAD 时即可自动触发。
+
+---
+
+## 四、 实战示例（Case Study）：西汉错金博山炉
+
+以西汉中山靖王刘胜墓出土的**错金博山炉**为原型（定制 1.5 倍加长龙柄，总高 `297.0 mm`），完整跑通本 Skill 管线：
+
+| 2D 雕刻设计图 | v9 整体装配渲染 | v9 爆炸分解视图 | Y=0 纵剖面结构图 |
+| :---: | :---: | :---: | :---: |
+| ![雕刻设计图](examples/boshanlu/docs/images/carving_design_sheet.jpg) | ![v9 装配渲染](examples/boshanlu/docs/images/v9_studio_render.png) | ![v9 爆炸视图](examples/boshanlu/docs/images/v9_exploded_render.png) | ![v8 纵剖面](examples/boshanlu/docs/images/v8_section.png) |
+
+- **工程改造要点**（详见 [engineer_cad_v9.py](examples/boshanlu/scripts/engineer_cad_v9.py)）：
+  - 在 `Z = 194.0 mm` 分模为**下体（底座 + 东海海浪承盘 + 三龙细柄 + 炉腹）**与**上盖（仙山高士猛虎炉盖）**；
+  - 掏空香灰腔与聚烟腔，构建 `5.5 mm` 高子母口（`0.35 mm` 径向间隙），炉腹开 6 个 `Ø3.4 mm` 进气孔，山峦沟壑隐蔽处开 12 个 `Ø3.2 mm` 出烟微孔；
+  - 剔除 2 个漂浮杂件并削平右侧引线残桩，最终通过 [qa.json](examples/boshanlu/cad/qa.json) 全项质检：
+    - `part1_base_bowl_v9.stl`：`882,134` 面 ｜ `611,549.31 mm³` ｜ `watertight: true` ｜ `0` 退化面
+    - `part2_mountain_lid_v9.stl`：`559,304` 面 ｜ `298,658.89 mm³` ｜ `watertight: true` ｜ `0` 退化面
+    - 双件干涉体积：`0.0 mm³`（`overall_pass: true`）
