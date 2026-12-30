@@ -6,7 +6,13 @@ description: Convert AI-generated 3D meshes (Hunyuan3D, Tripo3D, Meshy .glb/.obj
 
 Turn high-detail sculptural meshes (e.g., Hunyuan3D `.glb` generated from a 2D carving/reference sheet) into watertight, zero-interference, 3D-printable multi-part CAD assemblies.
 
-## 1. End-to-End Pipeline
+## 1. Paths, Parameters & Environment
+
+- **User-Specified Paths**: No input or output file paths are hardcoded by this skill. Accept any user-specified input mesh (`.glb`, `.obj`, `.stl`), output directory (local workspace or Google Drive `DevBox/`), and target dimensions; when omitted, default to the current working directory.
+- **Dependencies**: Python (`trimesh`, `manifold3d`, `numpy` — see `requirements.txt`) and `blender` (`4.x`) for headless Cycles rendering. Keep Python virtualenvs on local disk (e.g., `/home/antigravity/.cad_venv`), never on Google Drive FUSE mounts.
+- **Generic CLI Runner**: For standard 2-part splits with optional stepped lips, use `scripts/mesh_to_cad.py` with `--input`, `--output-dir`, `--height-mm`, `--z-split-mm`, `--y-up`, and `--clearance-mm`.
+
+## 2. End-to-End Pipeline
 
 1. **Reference & 2D Carving Sheet**:
    - Research authentic proportions and cultural/structural details first.

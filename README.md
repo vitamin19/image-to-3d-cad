@@ -20,7 +20,28 @@ Pure parametric CAD tools (`build123d`, `FreeCAD`, `OpenSCAD`) excel at mechanic
 
 This skill ([SKILL.md](SKILL.md)) standardizes the complete **6-step engineering pipeline** so any AI-generated sculptural mesh can be reliably turned into a manufacturable product.
 
-### 2. Universal 6-Step Workflow
+### 2. Quick Start & Generic CLI Runner
+
+Install Python dependencies in a local virtual environment (plus `blender` 4.x if rendering previews):
+
+```bash
+pip install -r requirements.txt
+```
+
+Run the generic parameterized pipeline (`scripts/mesh_to_cad.py`) on any `.glb` / `.obj` / `.stl` mesh—input/output paths and dimensions are fully user-specified:
+
+```bash
+python scripts/mesh_to_cad.py \
+  --input path/to/your_model.glb \
+  --output-dir ./out \
+  --name my_part \
+  --height-mm 200 \
+  --z-split-mm 120 \
+  --y-up \
+  --lip-r-in 45 --lip-r-out 48.5 --clearance-mm 0.35
+```
+
+### 3. Universal 6-Step Workflow
 
 1. **Reference Research & 2D Carving Sheet First**
    - Define target dimensions, split plane, and functional requirements. Generate clean front/back 2D carving sheets before 3D generation, then reconstruct a high-poly `.glb` (`~1M–1.5M` faces) via SOTA Image-to-3D (`Hunyuan3D-2`, `Tripo3D`, or `Meshy`) — avoid faking complex reliefs with primitive CAD cones or low-res CPU `TripoSR`.
@@ -35,12 +56,16 @@ This skill ([SKILL.md](SKILL.md)) standardizes the complete **6-step engineering
 6. **Headless Visual Verification (`Blender Cycles`)**
    - Render studio assembled views, exploded views, and cross-sections via headless `Blender Cycles` (CPU) to visually verify surface fidelity and tolerances before delivery.
 
-### 3. Repository Structure & Usage
+### 4. Repository Structure
 
 ```text
 image-to-3d-cad/
 ├── SKILL.md                          # Reusable Agent Skill definition
 ├── README.md                         # Bilingual documentation (EN / ZH)
+├── LICENSE                           # MIT License
+├── requirements.txt                  # Python dependencies (trimesh, manifold3d, numpy)
+├── scripts/
+│   └── mesh_to_cad.py                # Generic CLI-parameterized CAD pipeline
 └── examples/
     └── boshanlu/                     # Case Study: Western Han Gold-Inlaid Boshanlu
         ├── cad/
@@ -49,14 +74,14 @@ image-to-3d-cad/
         │   ├── part2_mountain_lid_v9.stl
         │   └── qa.json               # Stage 4 automated QA report
         ├── scripts/
-        │   ├── engineer_cad_v9.py    # trimesh + manifold3d CAD engineering script
+        │   ├── engineer_cad_v9.py    # Boshanlu-specific CAD engineering script
         │   └── render_v9.py          # Headless Blender Cycles render script
         └── docs/images/              # 2D carving sheet, Cycles renders, section view
 ```
 
 - **Install as an Agent Skill**: Copy [SKILL.md](SKILL.md) into your Agent skills directory (e.g., `~/.gemini/antigravity/skills/image-to-3d-cad/SKILL.md`).
 
-### 4. Case Study: Western Han Boshanlu (博山炉)
+### 5. Case Study: Western Han Boshanlu (博山炉)
 
 Modeled after the Western Han Gold-Inlaid Bronze Boshanlu from the Mancheng Han Tomb (customized with a `1.5x` elongated dragon stem, `297.0 mm` total height):
 
@@ -87,7 +112,28 @@ Modeled after the Western Han Gold-Inlaid Bronze Boshanlu from the Mancheng Han 
 
 本 Skill（见 [SKILL.md](SKILL.md)）将整套解决流程固化为可复用的 6 步自动化管线。
 
-### 二、 通用 6 步工程工作流
+### 二、 快速开始与通用 CLI 脚本
+
+在本地虚拟环境中安装 Python 依赖（如需无头渲染预览，另需安装 `blender` 4.x）：
+
+```bash
+pip install -r requirements.txt
+```
+
+使用通用参数化脚本 `scripts/mesh_to_cad.py` 处理任意 `.glb` / `.obj` / `.stl` 模型，输入/输出路径与尺寸参数均可自由指定：
+
+```bash
+python scripts/mesh_to_cad.py \
+  --input path/to/your_model.glb \
+  --output-dir ./out \
+  --name my_part \
+  --height-mm 200 \
+  --z-split-mm 120 \
+  --y-up \
+  --lip-r-in 45 --lip-r-out 48.5 --clearance-mm 0.35
+```
+
+### 三、 通用 6 步工程工作流
 
 1. **参考考据与 2D 雕刻设计图先行**
    - 明确尺寸比例、分模面与功能需求；先生成干净的正面/背面 2D 雕刻设计图，再送入 SOTA Image-to-3D（`Hunyuan3D-2` / `Tripo3D` / `Meshy`）重建百万面级 `.glb`（避免用基础几何体硬拼浮雕，也避免低精度 CPU `TripoSR`）。
@@ -102,7 +148,7 @@ Modeled after the Western Han Gold-Inlaid Bronze Boshanlu from the Mancheng Han 
 6. **Blender Cycles 无头渲染复核**
    - 渲染装配图、爆炸分解图与纵剖面图并人工/视觉复核，确认无穿模与明显表面缺陷后再交付。
 
-### 三、 实战示例（Case Study）：西汉错金博山炉
+### 四、 实战示例（Case Study）：西汉错金博山炉
 
 以西汉中山靖王刘胜墓出土的**错金博山炉**为原型（定制 1.5 倍加长龙柄，总高 `297.0 mm`），完整跑通本 Skill 管线：
 
