@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import numpy as np
 import trimesh
@@ -81,7 +82,6 @@ def load_main_mesh(path: Path, target_height_mm: float, y_up_input: bool) -> tri
     if y_up_input:
         mesh.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2.0, [1, 0, 0]))
 
-    # Center XY at origin and place min_z at 0.0
     bounds = mesh.bounds
     cx = (bounds[0][0] + bounds[1][0]) / 2.0
     cy = (bounds[0][1] + bounds[1][1]) / 2.0
@@ -101,63 +101,114 @@ def main():
     parser = argparse.ArgumentParser(description="Convert AI-generated mesh to 2-part watertight CAD assembly.")
     parser.add_argument("--input", required=True, help="Path to input .glb/.obj/.stl mesh")
     parser.add_argument("--output-dir", default=".", help="Directory for exported .stl, .3mf, and qa.json")
-    parser.add_argument("--name", default="model", help="Base name for output files")
-    parser.add_argument("--height-mm", type=float, default=200.0, help="Target total height in mm")
-    parser.add_argument("--z-split-mm", type=float, default=120.0, help="Split plane Z height in mm")
+    parser.add_argument("--config", default=None, help="Optional JSON template config path (see templates/)")
+    parser.add_argument("--name", default=None, help="Base name for output files")
+    parser.add_argument("--height-mm", type=float, default=None, help="Target total height in mm")
+    parser.add_argument("--z-split-mm", type=float, default=None, help="Split plane Z height in mm")
     parser.add_argument("--y-up", action="store_true", help="Rotate input +90 deg around X (glTF Y-up -> Z-up)")
-    parser.add_argument("--lip-r-in", type=float, default=0.0, help="Male stepped lip inner radius (0 disables lip)")
-    parser.add_argument("--lip-r-out", type=float, default=0.0, help="Male stepped lip outer radius")
-    parser.add_argument("--lip-height-mm", type=float, default=5.0, help="Stepped lip engagement height in mm")
-    parser.add_argument("--clearance-mm", type=float, default=0.35, help="Radial clearance for stepped lip in mm")
+    parser.add_argument("--lip-r-in", type=float, default=None, help="Male stepped lip inner radius (0 disables lip)")
+    parser.add_argument("--lip-r-out", type=float, default=None, help="Male stepped lip outer radius")
+    parser.add_argument("--lip-height-mm", type=float, default=None, help="Stepped lip engagement height in mm")
+    parser.add_argument("--clearance-mm", type=float, default=None, help="Radial clearance for stepped lip in mm")
     args = parser.parse_args()
+
+    cfg = {}
+    if args.config:
+        cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+
+    name = args.name or cfg.get("name", "model")
+    height_mm = args.height_mm if args.height_mm is not None else float(cfg.get("height_mm", 200.0))
+    z_split_mm = args.z_split_mm if args.z_split_mm is not None else float(cfg.get("z_split_mm", 120.0))
+    y_up = args.y_up or bool(cfg.get("y_up", False))
+    lip_r_in = args.lip_r_in if args.lip_r_in is not None else float(cfg.get("lip_r_in_mm", 0.0))
+    lip_r_out = args.lip_r_out if args.lip_r_out is not None else float(cfg.get("lip_r_out_mm", 0.0))
+    lip_height_mm = args.lip_height_mm if args.lip_height_mm is not None else float(cfg.get("lip_height_mm", 5.0))
+    clearance_mm = args.clearance_mm if args.clearance_mm is not None else float(cfg.get("clearance_radial_mm", 0.35))
 
     out_dir = Path(args.output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    main_comp = load_main_mesh(Path(args.input), args.height_mm, y_up_input=args.y_up)
+    main_comp = load_main_mesh(Path(args.input), height_mm, y_up_input=y_up)
     man = to_manifold(main_comp)
 
-    # Flatten bottom strictly at Z=0.0
     xy_span = max(float(main_comp.extents[0]), float(main_comp.extents[1])) * 1.5 + 20.0
     bot_cut = trimesh.creation.box(extents=[xy_span, xy_span, 20.0])
     bot_cut.apply_translation([0, 0, -10.0])
     man = man - to_manifold(bot_cut)
 
-    # Split at Z_split
-    lower_box = trimesh.creation.box(extents=[xy_span, xy_span, args.z_split_mm + 2.0])
-    lower_box.apply_translation([0, 0, (args.z_split_mm - 2.0) / 2.0])
-    upper_box = trimesh.creation.box(extents=[xy_span, xy_span, args.height_mm + 20.0])
-    upper_box.apply_translation([0, 0, args.z_split_mm + (args.height_mm + 20.0) / 2.0])
+    lower_box = trimesh.creation.box(extents=[xy_span, xy_span, z_split_mm + 2.0])
+    lower_box.apply_translation([0, 0, (z_split_mm - 2.0) / 2.0])
+    upper_box = trimesh.creation.box(extents=[xy_span, xy_span, height_mm + 20.0])
+    upper_box.apply_translation([0, 0, z_split_mm + (height_mm + 20.0) / 2.0])
 
     man_p1 = man ^ to_manifold(lower_box)
     man_p2 = man ^ to_manifold(upper_box)
 
+    # Optional cylindrical cavities defined in template config
+    for cav in cfg.get("cavities", []):
+        c_h = float(cav["z1_mm"]) - float(cav["z0_mm"])
+        if c_h <= 0 or float(cav["radius_mm"]) <= 0:
+            continue
+        cyl = trimesh.creation.cylinder(radius=float(cav["radius_mm"]), height=c_h, sections=64)
+        cyl.apply_translation([0, 0, (float(cav["z0_mm"]) + float(cav["z1_mm"])) / 2.0])
+        target = cav.get("part", "part1")
+        if target == "part1":
+            man_p1 = man_p1 - to_manifold(cyl)
+        elif target == "part2":
+            man_p2 = man_p2 - to_manifold(cyl)
+
     # Optional stepped lip
-    if args.lip_r_out > args.lip_r_in > 0:
-        male_lip = make_annulus(
-            args.lip_r_in,
-            args.lip_r_out,
-            args.z_split_mm - 4.0,
-            args.z_split_mm + args.lip_height_mm,
-        )
+    if lip_r_out > lip_r_in > 0:
+        male_lip = make_annulus(lip_r_in, lip_r_out, z_split_mm - 4.0, z_split_mm + lip_height_mm)
         man_p1 = man_p1 + to_manifold(male_lip)
 
         female_cut = trimesh.creation.cylinder(
-            radius=args.lip_r_out + args.clearance_mm,
-            height=args.lip_height_mm + 2.5,
+            radius=lip_r_out + clearance_mm,
+            height=lip_height_mm + 2.5,
             sections=64,
         )
-        female_cut.apply_translation([0, 0, args.z_split_mm + (args.lip_height_mm + 0.5) / 2.0 - 1.0])
+        female_cut.apply_translation([0, 0, z_split_mm + (lip_height_mm + 0.5) / 2.0 - 1.0])
         man_p2 = man_p2 - to_manifold(female_cut)
+
+    # Optional radial holes
+    for hole in cfg.get("radial_holes", []):
+        count = int(hole.get("count", 6))
+        r_hole = float(hole.get("diameter_mm", 3.2)) / 2.0
+        z_pos = float(hole["z_mm"])
+        length = float(hole.get("length_mm", 40.0))
+        r_offset = float(hole.get("r_offset_mm", 40.0))
+        target = hole.get("part", "part1")
+        for i in range(count):
+            cyl = trimesh.creation.cylinder(radius=r_hole, height=length, sections=20)
+            cyl.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2.0, [0, 1, 0]))
+            cyl.apply_translation([r_offset, 0.0, z_pos])
+            cyl.apply_transform(trimesh.transformations.rotation_matrix(math.radians(i * (360.0 / count)), [0, 0, 1]))
+            if target == "part1":
+                man_p1 = man_p1 - to_manifold(cyl)
+            elif target == "part2":
+                man_p2 = man_p2 - to_manifold(cyl)
+
+    # Optional center vertical hole (e.g., drainage or LED cable pass-through)
+    for vhole in cfg.get("vertical_holes", []):
+        r_hole = float(vhole.get("diameter_mm", 10.0)) / 2.0
+        z0 = float(vhole.get("z0_mm", -1.0))
+        z1 = float(vhole.get("z1_mm", 30.0))
+        cyl = trimesh.creation.cylinder(radius=r_hole, height=z1 - z0, sections=32)
+        cyl.apply_translation([0.0, 0.0, (z0 + z1) / 2.0])
+        target = vhole.get("part", "part1")
+        if target == "part1":
+            man_p1 = man_p1 - to_manifold(cyl)
+        elif target == "part2":
+            man_p2 = man_p2 - to_manifold(cyl)
 
     m1 = sorted(from_manifold(man_p1).split(only_watertight=False), key=lambda x: len(x.faces), reverse=True)[0]
     m2 = sorted(from_manifold(man_p2).split(only_watertight=False), key=lambda x: len(x.faces), reverse=True)[0]
 
-    p1_name = f"{args.name}_part1"
-    p2_name = f"{args.name}_part2"
+    p1_name = f"{name}_part1"
+    p2_name = f"{name}_part2"
     m1.export(str(out_dir / f"{p1_name}.stl"))
     m2.export(str(out_dir / f"{p2_name}.stl"))
-    trimesh.Scene({p1_name: m1, p2_name: m2}).export(str(out_dir / f"{args.name}.3mf"))
+    trimesh.Scene({p1_name: m1, p2_name: m2}).export(str(out_dir / f"{name}.3mf"))
 
     qa1 = check_mesh_qa(m1, p1_name, expect_min_z_zero=True)
     qa2 = check_mesh_qa(m2, p2_name, expect_min_z_zero=False)
@@ -167,8 +218,8 @@ def main():
         "overall_pass": bool(qa1["pass"] and qa2["pass"] and inter_vol < 1e-2),
         "assembly": {
             "intersection_volume_mm3": round(inter_vol, 5),
-            "lip_clearance_radial_mm": args.clearance_mm if args.lip_r_out > 0 else 0.0,
-            "z_split_mm": args.z_split_mm,
+            "lip_clearance_radial_mm": clearance_mm if lip_r_out > 0 else 0.0,
+            "z_split_mm": z_split_mm,
         },
         "parts": [qa1, qa2],
     }

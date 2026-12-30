@@ -1,0 +1,19 @@
+{
+  "name": "incense_burner",
+  "description": "Two-part sculptural incense burner: hollowed ash bowl + smoke dome with 0.35mm stepped lip, air intakes, and smoke vents.",
+  "height_mm": 280.0,
+  "z_split_mm": 185.0,
+  "y_up": true,
+  "lip_r_in_mm": 52.0,
+  "lip_r_out_mm": 55.5,
+  "lip_height_mm": 5.5,
+  "clearance_radial_mm": 0.35,
+  "cavities": [
+    { "part": "part1", "radius_mm": 52.0, "z0_mm": 150.0, "z1_mm": 186.0 },
+    { "part": "part2", "radius_mm": 50.0, "z0_mm": 185.0, "z1_mm": 245.0 }
+  ],
+  "radial_holes": [
+    { "part": "part1", "count": 6, "diameter_mm": 3.4, "z_mm": 162.0, "r_offset_mm": 52.0, "length_mm": 35.0 },
+    { "part": "part2", "count": 6, "diameter_mm": 3.2, "z_mm": 225.0, "r_offset_mm": 36.0, "length_mm": 35.0 }
+  ]
+}

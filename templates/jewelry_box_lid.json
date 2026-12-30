@@ -1,0 +1,15 @@
+{
+  "name": "relief_jewelry_box",
+  "description": "Carved relief jewelry / trinket box: hollowed lower tray + hollowed upper lid with 0.35mm stepped interlocking lip.",
+  "height_mm": 110.0,
+  "z_split_mm": 70.0,
+  "y_up": true,
+  "lip_r_in_mm": 48.0,
+  "lip_r_out_mm": 51.5,
+  "lip_height_mm": 5.0,
+  "clearance_radial_mm": 0.35,
+  "cavities": [
+    { "part": "part1", "radius_mm": 46.0, "z0_mm": 12.0, "z1_mm": 71.0 },
+    { "part": "part2", "radius_mm": 46.0, "z0_mm": 70.0, "z1_mm": 96.0 }
+  ]
+}

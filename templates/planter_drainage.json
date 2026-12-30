@@ -1,0 +1,17 @@
+{
+  "name": "sculptural_planter",
+  "description": "Sculptural desktop planter with detachable drip saucer base, 0.40mm loose-fit stepped lip, hollowed soil chamber, and 10mm drainage hole.",
+  "height_mm": 160.0,
+  "z_split_mm": 22.0,
+  "y_up": true,
+  "lip_r_in_mm": 44.0,
+  "lip_r_out_mm": 47.5,
+  "lip_height_mm": 4.5,
+  "clearance_radial_mm": 0.40,
+  "cavities": [
+    { "part": "part2", "radius_mm": 44.0, "z0_mm": 32.0, "z1_mm": 162.0 }
+  ],
+  "vertical_holes": [
+    { "part": "part2", "diameter_mm": 10.0, "z0_mm": 20.0, "z1_mm": 38.0 }
+  ]
+}

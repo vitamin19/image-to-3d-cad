@@ -1,0 +1,17 @@
+{
+  "name": "figurine_lamp",
+  "description": "Hollowed designer toy / ambient night-light shell: removable base cap + hollow body with 0.30mm stepped lip and bottom LED/USB-C cable pass-through.",
+  "height_mm": 220.0,
+  "z_split_mm": 35.0,
+  "y_up": true,
+  "lip_r_in_mm": 36.0,
+  "lip_r_out_mm": 39.5,
+  "lip_height_mm": 5.0,
+  "clearance_radial_mm": 0.30,
+  "cavities": [
+    { "part": "part2", "radius_mm": 34.0, "z0_mm": 35.0, "z1_mm": 165.0 }
+  ],
+  "vertical_holes": [
+    { "part": "part1", "diameter_mm": 12.0, "z0_mm": -1.0, "z1_mm": 40.0 }
+  ]
+}
